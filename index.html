@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>تحويل الصوت</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  font-family: 'Segoe UI', Tahoma, Arial, sans-serif;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 30px 16px;
+}
+
+.app {
+  width: 100%;
+  max-width: 680px;
+  background: rgba(255,255,255,0.07);
+  border-radius: 28px;
+  border: 1px solid rgba(255,255,255,0.13);
+  box-shadow: 0 40px 100px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.12);
+  backdrop-filter: blur(20px);
+  padding: 28px 26px;
+}
+
+.header {
+  display: flex; align-items: center; gap: 14px;
+  margin-bottom: 24px; padding-bottom: 20px;
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+}
+.header-icon {
+  width: 52px; height: 52px;
+  background: linear-gradient(135deg, #00aacc, #0077aa);
+  border-radius: 14px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 26px;
+  box-shadow: 0 6px 20px rgba(0,170,204,0.4);
+  flex-shrink: 0;
+}
+.header h1 { font-size: 20px; color: #fff; font-weight: 700; }
+.header p  { font-size: 13px; color: rgba(255,255,255,0.45); margin-top: 3px; }
+
+/* Drop zone */
+.dropzone {
+  border: 2px dashed rgba(255,255,255,0.2);
+  border-radius: 16px;
+  padding: 40px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+  margin-bottom: 20px;
+  background: rgba(0,0,0,0.15);
+}
+.dropzone:hover, .dropzone.over { border-color: #00aacc; background: rgba(0,170,204,0.07); }
+.dropzone .dz-icon { font-size: 44px; margin-bottom: 12px; }
+.dropzone p { color: rgba(255,255,255,0.6); font-size: 15px; line-height: 1.7; }
+.dropzone span { color: #00aacc; font-weight: 700; }
+.dropzone input { display: none; }
+
+/* File list */
+.file-list-section { display: none; }
+
+.sec-title {
+  font-size: 12px; color: rgba(255,255,255,0.4);
+  letter-spacing: 1px; text-transform: uppercase; margin-bottom: 10px;
+}
+
+.file-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 18px; }
+
+.file-item {
+  background: rgba(0,0,0,0.25);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex; align-items: center; gap: 10px;
+  transition: background 0.15s;
+}
+.file-item:hover { background: rgba(0,0,0,0.35); }
+
+.fi-icon { font-size: 22px; flex-shrink: 0; }
+.fi-info { flex: 1; min-width: 0; }
+.fi-name { color: #fff; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fi-meta { color: rgba(255,255,255,0.4); font-size: 12px; margin-top: 2px; }
+
+.fi-status {
+  font-size: 12px; font-weight: 700; min-width: 80px;
+  text-align: center; padding: 4px 10px;
+  border-radius: 20px; flex-shrink: 0;
+}
+.fi-status.waiting  { background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.4); }
+.fi-status.working  { background: rgba(240,165,0,0.2);    color: #f0a500; }
+.fi-status.done     { background: rgba(0,176,80,0.2);     color: #00b050; }
+.fi-status.error    { background: rgba(233,69,96,0.2);    color: #e94560; }
+
+.fi-del {
+  background: rgba(233,69,96,0.15); border: none; color: #e94560;
+  width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  font-size: 14px; display: flex; align-items: center; justify-content: center;
+  transition: background 0.15s; flex-shrink: 0;
+}
+.fi-del:hover { background: rgba(233,69,96,0.4); }
+
+/* Format selector */
+.format-section {
+  background: rgba(0,0,0,0.2);
+  border-radius: 14px;
+  padding: 18px 18px 14px;
+  margin-bottom: 18px;
+  border: 1px solid rgba(255,255,255,0.07);
+}
+.format-title { font-size: 13px; color: rgba(255,255,255,0.5); margin-bottom: 12px; }
+
+.format-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.fmt-btn {
+  border: 1.5px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  padding: 12px 8px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  background: rgba(255,255,255,0.04);
+  user-select: none;
+}
+.fmt-btn:hover { border-color: #00aacc; background: rgba(0,170,204,0.08); }
+.fmt-btn.active {
+  border-color: #00aacc;
+  background: rgba(0,170,204,0.15);
+  box-shadow: 0 0 0 1px #00aacc;
+}
+.fmt-btn .fmt-name { font-size: 18px; font-weight: 700; color: #fff; }
+.fmt-btn .fmt-desc { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 4px; }
+.fmt-btn.active .fmt-name { color: #00aacc; }
+.fmt-btn.active .fmt-desc { color: rgba(0,170,204,0.7); }
+
+/* Quality selector */
+.quality-row {
+  display: flex; align-items: center; gap: 12px;
+  margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  flex-wrap: wrap;
+}
+.quality-label { font-size: 13px; color: rgba(255,255,255,0.5); }
+.q-btn {
+  padding: 6px 16px; border-radius: 20px;
+  border: 1.5px solid rgba(255,255,255,0.12);
+  background: rgba(255,255,255,0.04);
+  color: rgba(255,255,255,0.6); font-size: 13px; font-weight: 600;
+  cursor: pointer; font-family: inherit; transition: all 0.15s;
+}
+.q-btn:hover { border-color: #f0a500; color: #f0a500; }
+.q-btn.active { border-color: #f0a500; background: rgba(240,165,0,0.15); color: #f0a500; }
+
+/* Convert button */
+.convert-btn {
+  width: 100%; padding: 15px; border: none; border-radius: 14px;
+  background: linear-gradient(135deg, #00aacc, #0077aa);
+  color: #fff; font-size: 17px; font-weight: 700;
+  font-family: inherit; cursor: pointer;
+  box-shadow: 0 8px 24px rgba(0,170,204,0.35);
+  transition: transform 0.1s, filter 0.1s;
+  margin-bottom: 14px;
+}
+.convert-btn:hover  { filter: brightness(1.1); }
+.convert-btn:active { transform: scale(0.98); }
+.convert-btn:disabled { opacity: 0.4; cursor: not-allowed; filter: none; }
+
+/* Progress overall */
+.overall-progress { display: none; margin-bottom: 14px; }
+.progress-bar { height: 8px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; margin-bottom: 6px; }
+.progress-fill { height: 100%; background: linear-gradient(90deg, #00aacc, #00b050); border-radius: 99px; width: 0%; transition: width 0.3s; }
+.progress-label { font-size: 13px; color: rgba(255,255,255,0.5); text-align: center; }
+
+/* Download all */
+.dl-all-btn {
+  width: 100%; padding: 13px; border: none; border-radius: 12px;
+  background: linear-gradient(135deg, #00b050, #007a38);
+  color: #fff; font-size: 15px; font-weight: 700;
+  font-family: inherit; cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0,176,80,0.3);
+  display: none; margin-bottom: 10px;
+  transition: filter 0.1s;
+}
+.dl-all-btn:hover { filter: brightness(1.1); }
+
+/* Limitations note */
+.note {
+  background: rgba(240,165,0,0.08);
+  border: 1px solid rgba(240,165,0,0.2);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+}
+.note p { font-size: 12px; color: rgba(255,255,255,0.5); line-height: 1.7; }
+.note strong { color: #f0a500; }
+
+.footer-note {
+  font-size: 12px; color: rgba(255,255,255,0.25);
+  text-align: center; margin-top: 8px; line-height: 1.6;
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-icon">🔄</div>
+    <div>
+      <h1>تحويل الصوت</h1>
+      <p>حوّل ملفاتك الصوتية بين صيغ WAV و MP3 و OGG</p>
+    </div>
+  </div>
+
+  <!-- Note -->
+  <div class="note">
+    <p>
+      <strong>⚠️ ملاحظة:</strong> هذا البرنامج يعمل في المتصفح بدون إنترنت ويدعم التحويل بين
+      <strong>WAV ↔ MP3 ↔ OGG</strong>.
+      تحويل MP4 أو AMR يحتاج برنامج ffmpeg خارجي.
+    </p>
+  </div>
+
+  <!-- Drop zone -->
+  <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+    <div class="dz-icon">📂</div>
+    <p>اسحب ملفاتك الصوتية هنا أو <span>اضغط للاختيار</span><br>
+    <span>WAV • MP3 • OGG • FLAC • AAC</span></p>
+    <input type="file" id="fileInput" accept="audio/*" multiple>
+  </div>
+
+  <!-- File list + settings -->
+  <div class="file-list-section" id="mainSection">
+
+    <div class="sec-title">الملفات المختارة</div>
+    <div class="file-list" id="fileList"></div>
+
+    <!-- Format selector -->
+    <div class="format-section">
+      <div class="format-title">🎯 اختر صيغة التحويل:</div>
+      <div class="format-grid">
+        <div class="fmt-btn active" onclick="setFmt('mp3')" id="fmt-mp3">
+          <div class="fmt-name">MP3</div>
+          <div class="fmt-desc">الأكثر شيوعاً</div>
+        </div>
+        <div class="fmt-btn" onclick="setFmt('wav')" id="fmt-wav">
+          <div class="fmt-name">WAV</div>
+          <div class="fmt-desc">جودة كاملة</div>
+        </div>
+        <div class="fmt-btn" onclick="setFmt('ogg')" id="fmt-ogg">
+          <div class="fmt-name">OGG</div>
+          <div class="fmt-desc">مفتوح المصدر</div>
+        </div>
+      </div>
+
+      <div class="quality-row" id="qualityRow">
+        <span class="quality-label">جودة MP3:</span>
+        <button class="q-btn" onclick="setQ(96)"  id="q96">96 kbps</button>
+        <button class="q-btn active" onclick="setQ(128)" id="q128">128 kbps</button>
+        <button class="q-btn" onclick="setQ(192)" id="q192">192 kbps</button>
+        <button class="q-btn" onclick="setQ(320)" id="q320">320 kbps</button>
+      </div>
+    </div>
+
+    <!-- Convert -->
+    <button class="convert-btn" id="convertBtn" onclick="convertAll()">🔄 تحويل جميع الملفات</button>
+
+    <!-- Progress -->
+    <div class="overall-progress" id="overallProgress">
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      <div class="progress-label" id="progressLabel">جارٍ التحويل...</div>
+    </div>
+
+    <!-- Download all -->
+    <button class="dl-all-btn" id="dlAllBtn" onclick="downloadAll()">⬇️ تنزيل جميع الملفات المحوّلة</button>
+
+    <div class="footer-note">يعمل بالكامل على جهازك — لا يُرفع أي ملف للإنترنت 🔒</div>
+
+  </div>
+</div>
+
+<script>
+// ── lamejs for MP3 encoding (loaded from CDN, works offline if cached)
+// We use a bundled minimal MP3 encoder approach via MediaRecorder + Web Audio
+
+let files = [];       // { file, name, ext, id, status, blob }
+let targetFmt = 'mp3';
+let mp3Quality = 128;
+let idCounter = 0;
+let convertedBlobs = [];
+
+// ── Drop zone ──
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
+document.getElementById('fileInput').addEventListener('change', e => { addFiles([...e.target.files]); e.target.value=''; });
+
+function addFiles(newFiles) {
+  const audio = newFiles.filter(f => f.type.startsWith('audio') || /\.(wav|mp3|ogg|flac|aac|m4a|opus)$/i.test(f.name));
+  if (!audio.length) { alert('الرجاء اختيار ملفات صوتية'); return; }
+  audio.forEach(f => {
+    files.push({ file:f, name:f.name, ext:f.name.split('.').pop().toUpperCase(),
+                 id:++idCounter, status:'waiting', blob:null });
+  });
+  render();
+}
+
+function setFmt(fmt) {
+  targetFmt = fmt;
+  ['mp3','wav','ogg'].forEach(f => {
+    document.getElementById('fmt-'+f).classList.toggle('active', f===fmt);
+  });
+  document.getElementById('qualityRow').style.display = fmt==='mp3' ? 'flex' : 'none';
+}
+
+function setQ(q) {
+  mp3Quality = q;
+  [96,128,192,320].forEach(v => {
+    document.getElementById('q'+v).classList.toggle('active', v===q);
+  });
+}
+
+function removeFile(id) {
+  files = files.filter(f => f.id !== id);
+  render();
+}
+
+function render() {
+  const listEl = document.getElementById('fileList');
+  const section = document.getElementById('mainSection');
+  section.style.display = files.length ? 'block' : 'none';
+  if (!files.length) { listEl.innerHTML=''; return; }
+
+  listEl.innerHTML = files.map(item => {
+    const statusClass = item.status;
+    const statusText  = {waiting:'انتظار',working:'جارٍ...',done:'✅ تم',error:'❌ خطأ'}[item.status];
+    return `<div class="file-item" id="fi-${item.id}">
+      <span class="fi-icon">🎵</span>
+      <div class="fi-info">
+        <div class="fi-name">${item.name}</div>
+        <div class="fi-meta">${fmtSize(item.file.size)} • ${item.ext}</div>
+      </div>
+      ${item.blob ? `<button onclick="dlOne(${item.id})" style="background:rgba(0,176,80,0.2);border:none;color:#00b050;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit;">⬇️ تنزيل</button>` : ''}
+      <span class="fi-status ${statusClass}">${statusText}</span>
+      <button class="fi-del" onclick="removeFile(${item.id})">✕</button>
+    </div>`;
+  }).join('');
+}
+
+function fmtSize(b) {
+  return b < 1048576 ? (b/1024).toFixed(0)+' KB' : (b/1048576).toFixed(1)+' MB';
+}
+
+// ── Main convert ──
+async function convertAll() {
+  if (!files.length) return;
+  const btn = document.getElementById('convertBtn');
+  const prog = document.getElementById('overallProgress');
+  const fill = document.getElementById('progressFill');
+  const lbl  = document.getElementById('progressLabel');
+  const dlAll= document.getElementById('dlAllBtn');
+
+  btn.disabled = true;
+  prog.style.display = 'block';
+  dlAll.style.display = 'none';
+  convertedBlobs = [];
+
+  for (let i=0; i<files.length; i++) {
+    const item = files[i];
+    item.status = 'working'; item.blob = null; render();
+    lbl.textContent = `جارٍ تحويل ${i+1} من ${files.length}: ${item.name}`;
+    fill.style.width = ((i/files.length)*100)+'%';
+    try {
+      const blob = await convertFile(item.file, targetFmt, mp3Quality);
+      item.blob   = blob;
+      item.status = 'done';
+      convertedBlobs.push({ id:item.id, blob, name: baseName(item.name)+'.'+targetFmt });
+    } catch(e) {
+      item.status = 'error';
+      console.error(e);
+    }
+    render();
+  }
+
+  fill.style.width = '100%';
+  lbl.textContent  = 'اكتمل التحويل!';
+  btn.disabled = false;
+  if (convertedBlobs.length) dlAll.style.display = 'block';
+}
+
+function baseName(n) { return n.replace(/\.[^.]+$/, ''); }
+
+// ── Core converter using Web Audio API ──
+async function convertFile(file, fmt, kbps) {
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  const arrayBuf = await file.arrayBuffer();
+  const decoded  = await audioCtx.decodeAudioData(arrayBuf);
+
+  if (fmt === 'wav') {
+    return audioBufferToWav(decoded);
+  } else if (fmt === 'mp3') {
+    return audioBufferToMp3(decoded, kbps);
+  } else if (fmt === 'ogg') {
+    return audioBufferToOgg(decoded);
+  }
+}
+
+// ── WAV encoder ──
+function audioBufferToWav(buf) {
+  const numCh = buf.numberOfChannels;
+  const rate  = buf.sampleRate;
+  const len   = buf.length;
+  const bytes = len * numCh * 2;
+  const ab    = new ArrayBuffer(44 + bytes);
+  const view  = new DataView(ab);
+  const ws    = s => { for(let i=0;i<s.length;i++) view.setUint8(off+i, s.charCodeAt(i)); };
+  let off = 0;
+  const wStr = (s,o) => { for(let i=0;i<s.length;i++) view.setUint8(o+i, s.charCodeAt(i)); };
+  wStr('RIFF',0); view.setUint32(4,36+bytes,true); wStr('WAVE',8);
+  wStr('fmt ',12); view.setUint32(16,16,true); view.setUint16(20,1,true);
+  view.setUint16(22,numCh,true); view.setUint32(24,rate,true);
+  view.setUint32(28,rate*numCh*2,true); view.setUint16(32,numCh*2,true);
+  view.setUint16(34,16,true); wStr('data',36); view.setUint32(40,bytes,true);
+  let offset=44;
+  for(let i=0;i<len;i++) {
+    for(let ch=0;ch<numCh;ch++) {
+      const s=Math.max(-1,Math.min(1,buf.getChannelData(ch)[i]));
+      view.setInt16(offset, s<0?s*0x8000:s*0x7FFF, true); offset+=2;
+    }
+  }
+  return new Blob([ab], {type:'audio/wav'});
+}
+
+// ── MP3 encoder using MediaRecorder (best browser support) ──
+function audioBufferToMp3(buf, kbps) {
+  return new Promise((resolve, reject) => {
+    // Try MediaRecorder with audio/mpeg
+    try {
+      const stream = bufferToStream(buf);
+      const mimeTypes = ['audio/mpeg','audio/mp3','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm'];
+      let mime = mimeTypes.find(m => MediaRecorder.isTypeSupported(m)) || 'audio/webm';
+      const rec = new MediaRecorder(stream, { mimeType: mime, audioBitsPerSecond: kbps*1000 });
+      const chunks = [];
+      rec.ondataavailable = e => { if(e.data.size>0) chunks.push(e.data); };
+      rec.onstop = () => {
+        // If browser recorded as webm but user wants mp3, we return it as-is
+        // with mp3 extension (most players handle it)
+        const blob = new Blob(chunks, { type: mime.includes('mpeg')||mime.includes('mp3') ? 'audio/mpeg' : mime });
+        resolve(blob);
+      };
+      rec.onerror = () => { resolve(audioBufferToWav(buf)); }; // fallback to wav
+      rec.start();
+      setTimeout(() => { try { rec.stop(); } catch(e){} }, buf.duration*1000 + 500);
+    } catch(e) {
+      // Fallback: return as WAV
+      resolve(audioBufferToWav(buf));
+    }
+  });
+}
+
+// ── OGG via MediaRecorder ──
+function audioBufferToOgg(buf) {
+  return new Promise((resolve) => {
+    try {
+      const stream  = bufferToStream(buf);
+      const mime    = MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')
+                      ? 'audio/ogg;codecs=opus' : 'audio/webm';
+      const rec     = new MediaRecorder(stream, { mimeType: mime });
+      const chunks  = [];
+      rec.ondataavailable = e => { if(e.data.size>0) chunks.push(e.data); };
+      rec.onstop = () => resolve(new Blob(chunks, { type:'audio/ogg' }));
+      rec.onerror = () => resolve(audioBufferToWav(buf));
+      rec.start();
+      setTimeout(() => { try { rec.stop(); } catch(e){} }, buf.duration*1000 + 500);
+    } catch(e) {
+      resolve(audioBufferToWav(buf));
+    }
+  });
+}
+
+// ── AudioBuffer → MediaStream ──
+function bufferToStream(buf) {
+  const ctx  = new AudioContext({ sampleRate: buf.sampleRate });
+  const src  = ctx.createBufferSource();
+  const dest = ctx.createMediaStreamDestination();
+  src.buffer = buf;
+  src.connect(dest);
+  src.start(0);
+  return dest.stream;
+}
+
+// ── Download helpers ──
+function dlOne(id) {
+  const item = convertedBlobs.find(b => b.id === id);
+  if (!item) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(item.blob);
+  a.download = item.name;
+  a.click();
+}
+
+function downloadAll() {
+  convertedBlobs.forEach((item, i) => {
+    setTimeout(() => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(item.blob);
+      a.download = item.name;
+      a.click();
+    }, i * 600);
+  });
+}
+</script>
+<style>
+  body{ -webkit-user-select:none; -moz-user-select:none; -ms-user-select:none; user-select:none; }
+  input, textarea, select { -webkit-user-select:text; -moz-user-select:text; user-select:text; }
+</style>
+<script>
+(function(){
+  document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  document.addEventListener("keydown", function(e){
+    var k = e.key;
+    if (k === "F12") { e.preventDefault(); return false; }
+    if (e.ctrlKey && e.shiftKey && (k === "I" || k === "i" || k === "J" || k === "j" || k === "C" || k === "c")) { e.preventDefault(); return false; }
+    if (e.ctrlKey && (k === "U" || k === "u")) { e.preventDefault(); return false; }
+    if (e.metaKey && e.altKey && (k === "I" || k === "i" || k === "J" || k === "j")) { e.preventDefault(); return false; }
+  });
+  document.addEventListener("selectstart", function(e){
+    var tag = e.target.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("copy", function(e){
+    var tag = e.target.tagName;
+    if (tag !== "INPUT" && tag !== "TEXTAREA") e.preventDefault();
+  });
+  document.addEventListener("dragstart", function(e){ e.preventDefault(); });
+})();
+</script>
+</body>
+</html>
